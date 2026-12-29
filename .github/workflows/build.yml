@@ -2,7 +2,7 @@ name: Build Avinya OS Image
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free disk space on runner
+      - name: Free up disk space
         uses: jlumbroso/free-disk-space@main
         with:
           android: true
@@ -24,6 +24,7 @@ jobs:
           haskell: true
           large-packages: true
           swap-storage: true
+          docker-images: true
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -32,11 +33,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-          - name: Build and push Avinya OS (x86_64)
+      - name: Build and push Avinya OS (x86_64)
         run: |
-          docker build -f Containerfile -t ghcr.io/diaburosama6699/avinya-os:latest .
+          IMAGE_NAME="ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]'):latest"
+          docker build -f Containerfile -t "$IMAGE_NAME" .
           for i in 1 2 3 4 5; do
-            docker push ghcr.io/diaburosama6699/avinya-os:latest && break
-            echo "GHCR rate limit hit—retrying in 10s (attempt $i/5)..."
+            echo "Push attempt $i..."
+            if docker push "$IMAGE_NAME"; then
+              echo "Push succeeded!"
+              exit 0
+            fi
+            echo "Hit rate limit, waiting 10 seconds before retry..."
             sleep 10
           done
+          exit 1
