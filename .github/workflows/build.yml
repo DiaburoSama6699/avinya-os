@@ -1,14 +1,16 @@
-name: Build Avinya OS ISO (x86_64)
+name: Build Avinya OS Image
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: read
+  packages: write
 
 jobs:
-  build-iso:
+  build-x86_64:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,20 +25,14 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      - name: Build bootable Anaconda ISO
-        id: build-iso
-        uses: osbuild/bootc-image-builder-action@main
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
-          image: ghcr.io/diaburosama6699/avinya-os:latest
-          config-file: ./iso-config.toml
-          rootfs: btrfs
-          types: anaconda-iso
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload ISO artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: avinya-os-x86_64-iso
-          path: ${{ steps.build-iso.outputs.anaconda-iso-output-path }}
-          compression-level: 0
-          archive: false
-          retention-days: 7
+      - name: Build and push Avinya OS (x86_64)
+        run: |
+          docker build -f Containerfile -t ghcr.io/diaburosama6699/avinya-os:latest .
+          docker push ghcr.io/diaburosama6699/avinya-os:latest
