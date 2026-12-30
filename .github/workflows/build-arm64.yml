@@ -58,7 +58,7 @@ jobs:
           image: ghcr.io/diaburosama6699/avinya-os:arm64
           types: qcow2
           rootfs: btrfs
-          config-file: qcow2-config.toml
+          config-file: ./qcow2-config.toml
 
       - name: Upload QCOW2 artifact
         uses: actions/upload-artifact@v7
