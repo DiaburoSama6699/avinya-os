@@ -1,68 +1,44 @@
-name: Build Avinya OS (ARM64 + QCOW2)
+name: Build Avinya OS (ARM64 Image Only)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Containerfile.arm64'
+      - 'build-arm64.sh'
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  build-arm64:
+  build-arm64-image:
     runs-on: ubuntu-24.04-arm
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
-          preinstalled-runtimes: true
-
-      - name: Ensure Podman is installed
+      - name: Install Podman
         run: |
-          if ! command -v podman >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y podman
-          fi
+          sudo apt-get update
+          sudo apt-get install -y podman
 
       - name: Log in to GHCR
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      - name: Build and push ARM64 container image
+      - name: Build ARM64 image with Podman
         run: |
-          IMAGE="ghcr.io/diaburosama6699/avinya-os:arm64"
-          sudo podman build -f Containerfile.arm64 -t "$IMAGE" .
+          sudo podman build \
+            --file Containerfile.arm64 \
+            --tag ghcr.io/diaburosama6699/avinya-os:arm64 \
+            .
 
+      - name: Push ARM64 image to GHCR (with retries)
+        run: |
           for i in 1 2 3 4 5; do
-            echo "Push attempt $i..."
-            if sudo podman push "$IMAGE"; then
-              exit 0
-            fi
+            sudo podman push ghcr.io/diaburosama6699/avinya-os:arm64 && exit 0
+            echo "Push attempt $i failed, retrying in 15s..."
             sleep 15
           done
           exit 1
-
-      - name: Build QCOW2 disk image
-        id: bib
-        uses: osbuild/bootc-image-builder-action@main
-        with:
-          image: ghcr.io/diaburosama6699/avinya-os:arm64
-          types: qcow2
-          rootfs: btrfs
-          config-file: ./qcow2-config.toml
-
-      - name: Upload QCOW2 artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: avinya-os-arm64-qcow2
-          path: ${{ steps.bib.outputs.qcow2-output-path }}
-          retention-days: 3
