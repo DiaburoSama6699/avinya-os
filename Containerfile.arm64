@@ -1,0 +1,6 @@
+FROM quay.io/fedora-ostree-desktops/kinoite:45
+
+COPY build-arm64.sh /tmp/build-arm64.sh
+RUN chmod +x /tmp/build-arm64.sh && /tmp/build-arm64.sh && rm -f /tmp/build-arm64.sh
+
+RUN bootc container lint
