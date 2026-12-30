@@ -10,52 +10,59 @@ permissions:
 jobs:
   build-arm64:
     runs-on: ubuntu-24.04-arm
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free up disk space
+      - name: Free disk space
         uses: jlumbroso/free-disk-space@main
         with:
-          tool-cache: true
           android: true
           dotnet: true
           haskell: true
           large-packages: true
+          docker-images: true
+          swap-storage: true
+          preinstalled-runtimes: true
 
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push Avinya OS (ARM64)
+      - name: Ensure Podman is installed
         run: |
-          IMAGE="ghcr.io/${{ github.repository }}:arm64"
-          IMAGE="${IMAGE,,}"
-          docker build -f Containerfile.arm64 -t "$IMAGE" .
-          for i in 1 2 3 4 5; do
-            docker push "$IMAGE" && break
-            echo "Push failed (attempt $i/5), retrying in 10s..."
-            sleep 10
-          done
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
 
-      - name: Build ARM64 QCOW2 disk image
-        id: build-qcow2
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push ARM64 container image
+        run: |
+          IMAGE="ghcr.io/diaburosama6699/avinya-os:arm64"
+          sudo podman build -f Containerfile.arm64 -t "$IMAGE" .
+
+          for i in 1 2 3 4 5; do
+            echo "Push attempt $i..."
+            if sudo podman push "$IMAGE"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
+
+      - name: Build QCOW2 disk image
+        id: bib
         uses: osbuild/bootc-image-builder-action@main
         with:
           image: ghcr.io/diaburosama6699/avinya-os:arm64
-          config-file: ./qcow2-config.toml
+          types: qcow2
           rootfs: btrfs
-          types: |
-            qcow2
+          config-file: qcow2-config.toml
 
       - name: Upload QCOW2 artifact
         uses: actions/upload-artifact@v7
         with:
           name: avinya-os-arm64-qcow2
-          path: ${{ steps.build-qcow2.outputs.qcow2-output-path }}
-          archive: false
-          compression-level: 0
-          retention-days: 7
+          path: ${{ steps.bib.outputs.qcow2-output-path }}
+          retention-days: 3
