@@ -1,5 +1,5 @@
 FROM quay.io/fedora-ostree-desktops/kinoite:45
 
-COPY assets/avinya-wallpaper.svg /usr/share/wallpapers/Avinya/contents/images/1920x1080.svg
+COPY assets/avinya_wallpaper.svg /usr/share/wallpapers/Avinya/contents/images/1920x1080.svg
 COPY build-arm64.sh /tmp/build-arm64.sh
 RUN chmod +x /tmp/build-arm64.sh && /tmp/build-arm64.sh && rm -f /tmp/build-arm64.sh
