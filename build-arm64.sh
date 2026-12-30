@@ -60,7 +60,7 @@ MARKER="$HOME/.config/avinya-theme-v1"
 if [ ! -f "$MARKER" ] || [ "${1:-}" = "--force" ]; then
     sleep 3
     plasma-apply-lookandfeel -a org.kde.breezedark.desktop || true
-    plasma-apply-wallpaperimage /usr/share/wallpapers/Avinya/contents/images/1920x1080.png || true
+    plasma-apply-wallpaperimage /usr/share/wallpapers/Avinya/contents/images/1920x1080.svg || true
     mkdir -p "$HOME/.config"
     touch "$MARKER"
 fi
