@@ -31,8 +31,21 @@ sed -i 's/^NAME=.*/NAME="Avinya OS"/' /usr/lib/os-release
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Avinya OS (ARM64 Gaming Edition)"/' /usr/lib/os-release
 sed -i 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="avinya"/' /usr/lib/os-release
 
-# 5. Default KDE Plasma theme: Breeze Dark
-mkdir -p /etc/xdg
+# 5. Register Avinya OS Wallpaper package for KDE Plasma
+mkdir -p /usr/share/wallpapers/Avinya/contents/images
+cat <<'EOF' > /usr/share/wallpapers/Avinya/metadata.json
+{
+  "KPlugin": {
+    "Authors": [{ "Name": "Avinya OS" }],
+    "Id": "Avinya",
+    "License": "CC-BY-SA-4.0",
+    "Name": "Avinya OS"
+  }
+}
+EOF
+
+# 6. Default KDE Plasma theme (Breeze Dark) + one-time auto-apply for existing users
+mkdir -p /etc/xdg /etc/xdg/autostart
 cat <<'EOF' > /etc/xdg/kdeglobals
 [General]
 ColorScheme=BreezeDark
@@ -41,7 +54,74 @@ ColorScheme=BreezeDark
 LookAndFeelPackage=org.kde.breezedark.desktop
 EOF
 
-# 6. Terminal welcome banner (interactive shells only)
+cat <<'EOF' > /usr/bin/avinya-apply-theme
+#!/bin/bash
+MARKER="$HOME/.config/avinya-theme-v1"
+if [ ! -f "$MARKER" ] || [ "${1:-}" = "--force" ]; then
+    sleep 3
+    plasma-apply-lookandfeel -a org.kde.breezedark.desktop || true
+    plasma-apply-wallpaperimage /usr/share/wallpapers/Avinya/contents/images/1920x1080.png || true
+    mkdir -p "$HOME/.config"
+    touch "$MARKER"
+fi
+EOF
+chmod +x /usr/bin/avinya-apply-theme
+
+cat <<'EOF' > /etc/xdg/autostart/avinya-theme.desktop
+[Desktop Entry]
+Type=Application
+Name=Avinya OS Theme Setup
+Exec=/usr/bin/avinya-apply-theme
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+EOF
+
+# 7. Custom Avinya OS fastfetch logo & config
+mkdir -p /usr/share/avinya /etc/xdg/fastfetch
+cat <<'EOF' > /usr/share/avinya/logo.txt
+$1           /\
+$1          /  \
+$1         / /\ \
+$1        / /  \ \
+$2       / /    \ \
+$2      / /  /\  \ \
+$2     / /  /  \  \ \
+$2    /____/    \____\
+$1       AVINYA  OS
+EOF
+
+cat <<'EOF' > /etc/xdg/fastfetch/config.jsonc
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/avinya/logo.txt",
+    "color": {
+      "1": "cyan",
+      "2": "magenta"
+    }
+  },
+  "modules": [
+    "title",
+    "separator",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "de",
+    "wm",
+    "cpu",
+    "gpu",
+    "memory",
+    "disk",
+    "break",
+    "colors"
+  ]
+}
+EOF
+
+# 8. Terminal welcome banner (interactive shells only)
 cat <<'EOF' > /etc/profile.d/avinya-welcome.sh
 if [[ $- == *i* ]] && [ -z "${AVINYA_BANNER_SHOWN:-}" ]; then
     export AVINYA_BANNER_SHOWN=1
@@ -55,7 +135,7 @@ fi
 EOF
 chmod 644 /etc/profile.d/avinya-welcome.sh
 
-# 7. One-command ARM64 gaming app installer (Flathub)
+# 9. One-command ARM64 gaming app installer (Flathub)
 cat <<'EOF' > /usr/bin/avinya-gaming-setup
 #!/bin/bash
 set -euo pipefail
@@ -83,6 +163,6 @@ echo "and run through FEX-Emu instead."
 EOF
 chmod +x /usr/bin/avinya-gaming-setup
 
-# 8. Clean up dnf5 caches so bootc container lint stays clean
+# 10. Clean up dnf5 caches so bootc container lint stays clean
 dnf5 clean all
 rm -rf /var/cache/libdnf5 /var/log/dnf5.log /run/dnf /var/lib/dnf/repos
