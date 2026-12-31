@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  packages: read
+  contents: write
 
 jobs:
   build-iso:
@@ -14,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free disk space on runner
+      - name: Free disk space
         uses: jlumbroso/free-disk-space@main
         with:
           android: true
@@ -22,21 +21,32 @@ jobs:
           haskell: true
           large-packages: true
           swap-storage: true
+          docker-images: true
+          preinstalled-runtimes: false
 
-      - name: Build bootable Anaconda ISO
-        id: build-iso
+      - name: Build x86_64 ISO
         uses: osbuild/bootc-image-builder-action@main
         with:
           image: ghcr.io/diaburosama6699/avinya-os:latest
-          config-file: ./iso-config.toml
-          rootfs: btrfs
           types: anaconda-iso
+          rootfs: btrfs
+          config-file: ./iso-config.toml
+          chown: 1001:1001
 
-      - name: Upload ISO artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: avinya-os-x86_64-iso
-          path: ${{ steps.build-iso.outputs.anaconda-iso-output-path }}
-          compression-level: 0
-          archive: false
-          retention-days: 7
+      - name: Split ISO and Upload to GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y p7zip-full
+          ISO_PATH=$(find ./output -name "*.iso" | head -n 1)
+          sudo mv "$ISO_PATH" ./avinya-os-x86_64-v1.0.iso
+          sudo chown "$USER:$USER" ./avinya-os-x86_64-v1.0.iso
+          sha256sum avinya-os-x86_64-v1.0.iso > SHA256SUMS-x86_64.txt
+          7z a -v1900m -mx=0 avinya-os-x86_64-v1.0.iso.7z avinya-os-x86_64-v1.0.iso
+          rm -f avinya-os-x86_64-v1.0.iso
+
+          gh release view v1.0.0 || gh release create v1.0.0 \
+            --title "Avinya OS v1.0.0 — Cross-Platform Atomic Gaming Linux" \
+            --notes "Fast split ISO downloads below (download all parts for your architecture and extract \`.7z.001\` with 7-Zip / Keka / The Unarchiver). Single-file ISO & Torrent mirror: https://archive.org/details/avinya-os-v1.0"
+
+          gh release upload v1.0.0 avinya-os-x86_64-v1.0.iso.7z.* SHA256SUMS-x86_64.txt --clobber
