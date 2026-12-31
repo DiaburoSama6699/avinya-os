@@ -25,6 +25,7 @@ jobs:
         with:
           image: ghcr.io/diaburosama6699/avinya-os:arm64
           types: anaconda-iso
+          rootfs: btrfs
           config-file: ./iso-config.toml
           chown: 1001:1001
 
