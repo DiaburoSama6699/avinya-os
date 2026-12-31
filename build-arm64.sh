@@ -163,45 +163,35 @@ echo "and run through FEX-Emu instead."
 EOF
 chmod +x /usr/bin/avinya-gaming-setup
 
-# 10. SteamOS-style Gaming Mode (Gamescope session + VM fallback + app launcher)
+# 10. SteamOS-style Gaming Mode (Gamescope on bare metal, KWin Wayland from VM login screen)
+cat <<'EOF' > /usr/bin/avinya-gaming-app
+#!/bin/bash
+if flatpak info org.libretro.RetroArch >/dev/null 2>&1; then
+    exec flatpak run org.libretro.RetroArch --fullscreen
+else
+    exec /usr/bin/konsole -e bash -c "echo 'RetroArch is not installed yet — running avinya setup...'; /usr/bin/avinya-gaming-setup; echo ''; read -p 'Press Enter to close...'"
+fi
+EOF
+chmod +x /usr/bin/avinya-gaming-app
+
 cat <<'EOF' > /usr/bin/avinya-gaming-session
 #!/bin/bash
 set -u
 
-if flatpak info org.libretro.RetroArch >/dev/null 2>&1; then
-    LAUNCH_CMD=(flatpak run org.libretro.RetroArch --fullscreen)
-else
-    exec /usr/bin/konsole -e bash -c "echo 'RetroArch is not installed yet — running avinya setup...'; /usr/bin/avinya-gaming-setup; echo ''; read -p 'Press Enter to close...'"
+# 1. Bare-metal hardware: use Gamescope as the fullscreen gaming compositor
+if ! systemd-detect-virt --quiet && command -v gamescope >/dev/null 2>&1; then
+    exec gamescope -W 1920 -H 1080 -f -- /usr/bin/avinya-gaming-app
 fi
 
-# Use Gamescope on bare-metal hardware; launch directly in VMs (Virtio-GPU Venus fails Gamescope compute shaders)
-if ! systemd-detect-virt --quiet && command -v gamescope >/dev/null 2>&1; then
-    exec gamescope -W 1920 -H 1080 -f -- "${LAUNCH_CMD[@]}"
-else
-    exec "${LAUNCH_CMD[@]}"
+# 2. VM login screen (no Wayland compositor yet): spin up minimal KWin Wayland and exit when app closes
+if [ -z "${WAYLAND_DISPLAY:-}" ] && command -v kwin_wayland >/dev/null 2>&1; then
+    exec kwin_wayland --drm --xwayland --exit-with-session=/usr/bin/avinya-gaming-app
 fi
+
+# 3. Already inside KDE Plasma: launch fullscreen directly
+exec /usr/bin/avinya-gaming-app
 EOF
 chmod +x /usr/bin/avinya-gaming-session
-
-mkdir -p /usr/share/wayland-sessions /usr/share/applications
-cat <<'EOF' > /usr/share/wayland-sessions/avinya-gaming.desktop
-[Desktop Entry]
-Name=Avinya Gaming Mode (Gamescope)
-Comment=Launch Avinya OS fullscreen gaming session
-Exec=/usr/bin/avinya-gaming-session
-Type=Application
-DesktopNames=gamescope
-EOF
-
-cat <<'EOF' > /usr/share/applications/avinya-gaming-mode.desktop
-[Desktop Entry]
-Name=Avinya Gaming Mode
-Comment=Launch fullscreen Gaming Mode
-Exec=/usr/bin/avinya-gaming-session
-Icon=applications-games
-Terminal=false
-Type=Application
-Categories=Game;
 EOF
 
 # 11. Unified 'avinya' OS Control CLI
