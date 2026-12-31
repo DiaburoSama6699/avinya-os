@@ -1,14 +1,14 @@
 #!/bin/bash
 set -ouex pipefail
 
-# 1. Install core gaming & x86_64 emulation packages (native ARM64)
+# 1. Install core gaming, x86_64 emulation & VM clipboard packages (native ARM64)
 dnf5 install -y \
     fastfetch \
     btop \
     gamescope \
     gamemode \
     mangohud \
-    fex-emu
+    fex-emu \
 
 # 2. Fix FEX-Emu: remove QEMU x86 static handlers so FEX owns x86/x86_64 binfmt_misc
 dnf5 remove -y qemu-user-static-x86 || true
@@ -192,6 +192,26 @@ fi
 exec /usr/bin/avinya-gaming-app
 EOF
 chmod +x /usr/bin/avinya-gaming-session
+
+mkdir -p /usr/share/wayland-sessions /usr/share/applications
+cat <<'EOF' > /usr/share/wayland-sessions/avinya-gaming.desktop
+[Desktop Entry]
+Name=Avinya Gaming Mode (Gamescope)
+Comment=Launch Avinya OS fullscreen gaming session
+Exec=/usr/bin/avinya-gaming-session
+Type=Application
+DesktopNames=gamescope
+EOF
+
+cat <<'EOF' > /usr/share/applications/avinya-gaming-mode.desktop
+[Desktop Entry]
+Name=Avinya Gaming Mode
+Comment=Launch fullscreen Gaming Mode
+Exec=/usr/bin/avinya-gaming-session
+Icon=applications-games
+Terminal=false
+Type=Application
+Categories=Game;
 EOF
 
 # 11. Unified 'avinya' OS Control CLI
