@@ -62,7 +62,3 @@ Already running Fedora Silverblue, Kinoite, or Bazzite? Switch directly without 
 sudo bootc switch ghcr.io/diaburosama6699/avinya-os:latest
 sudo systemctl reboot
 
-**ARM64:**
-```bash
-sudo bootc switch ghcr.io/diaburosama6699/avinya-os:arm64
-sudo systemctl reboot
