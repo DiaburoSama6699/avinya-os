@@ -174,8 +174,8 @@ else
     exec /usr/bin/konsole -e bash -c "echo 'RetroArch is not installed yet — running avinya setup...'; /usr/bin/avinya-gaming-setup; echo ''; read -p 'Press Enter to close...'"
 fi
 
-# Use Gamescope when hardware Vulkan/DRM is available; fall back cleanly in VMs
-if command -v gamescope >/dev/null 2>&1 && timeout 5 gamescope -W 1280 -H 720 -- true >/dev/null 2>&1; then
+# Use Gamescope on bare-metal hardware; launch directly in VMs (Virtio-GPU Venus fails Gamescope compute shaders)
+if ! systemd-detect-virt --quiet && command -v gamescope >/dev/null 2>&1; then
     exec gamescope -W 1920 -H 1080 -f -- "${LAUNCH_CMD[@]}"
 else
     exec "${LAUNCH_CMD[@]}"
