@@ -5,6 +5,7 @@ set -ouex pipefail
 dnf5 install -y fastfetch btop
 
 # 2. Brand as Avinya OS (keep ID=fedora so bootc-image-builder and Flatpak stay compatible)
+sed -i 's/^ID=.*/ID=fedora/' /usr/lib/os-release
 sed -i 's/^NAME=.*/NAME="Avinya OS"/' /usr/lib/os-release
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Avinya OS (x86_64 Gaming Edition)"/' /usr/lib/os-release
 sed -i 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="avinya"/' /usr/lib/os-release
