@@ -1,0 +1,36 @@
+name: Build Avinya OS ISO (ARM64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-arm64-iso:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          df -h
+
+      - name: Build ARM64 Installer ISO
+        id: build-iso
+        uses: osbuild/bootc-image-builder-action@main
+        with:
+          image: ghcr.io/diaburosama6699/avinya-os:arm64
+          types: anaconda-iso
+          config-file: ./iso-config.toml
+          chown: 1001:1001
+
+      - name: Upload ARM64 ISO Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: avinya-os-arm64-iso
+          path: ${{ steps.build-iso.outputs.anaconda-iso-output-path }}
+          retention-days: 30
