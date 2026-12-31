@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  packages: read
+  contents: write
 
 jobs:
   build-arm64-iso:
@@ -14,13 +13,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Free disk space on runner
+      - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
           df -h
 
-      - name: Build ARM64 Installer ISO
-        id: build-iso
+      - name: Build ARM64 ISO
         uses: osbuild/bootc-image-builder-action@main
         with:
           image: ghcr.io/diaburosama6699/avinya-os:arm64
@@ -29,9 +27,20 @@ jobs:
           config-file: ./iso-config.toml
           chown: 1001:1001
 
-      - name: Upload ARM64 ISO Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: avinya-os-arm64-iso
-          path: ${{ steps.build-iso.outputs.anaconda-iso-output-path }}
-          retention-days: 30
+      - name: Split ISO and Upload to GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y p7zip-full
+          ISO_PATH=$(find ./output -name "*.iso" | head -n 1)
+          sudo mv "$ISO_PATH" ./avinya-os-arm64-v1.0.iso
+          sudo chown "$USER:$USER" ./avinya-os-arm64-v1.0.iso
+          sha256sum avinya-os-arm64-v1.0.iso > SHA256SUMS-arm64.txt
+          7z a -v1900m -mx=0 avinya-os-arm64-v1.0.iso.7z avinya-os-arm64-v1.0.iso
+          rm -f avinya-os-arm64-v1.0.iso
+
+          gh release view v1.0.0 || gh release create v1.0.0 \
+            --title "Avinya OS v1.0.0 — Cross-Platform Atomic Gaming Linux" \
+            --notes "Fast split ISO downloads below (download all parts for your architecture and extract \`.7z.001\` with 7-Zip / Keka / The Unarchiver). Single-file ISO & Torrent mirror: https://archive.org/details/avinya-os-v1.0"
+
+          gh release upload v1.0.0 avinya-os-arm64-v1.0.iso.7z.* SHA256SUMS-arm64.txt --clobber
