@@ -1,8 +1,12 @@
 # Avinya OS
 
-[https://img.shields.io/badge/Arch-x86__64%20%7C%20ARM64-00e5ff?style=for-the-badge]
-[https://img.shields.io/badge/Base-Fedora%20bootc-51a2da?style=for-the-badge]
-[https://img.shields.io/badge/Desktop-KDE%20Plasma%20%2B%20Gamescope-ff2e97?style=for-the-badge]
+<p>
+  <img src="https://img.shields.io/badge/x86__64-Supported-00e5ff?style=for-the-badge" alt="x86_64 Supported" />
+  <img src="https://img.shields.io/badge/ARM64-Supported-00e5ff?style=for-the-badge" alt="ARM64 Supported" />
+  <img src="https://img.shields.io/badge/Base-Fedora%20bootc-51a2da?style=for-the-badge" alt="Fedora bootc" />
+  <img src="https://img.shields.io/badge/Desktop-KDE%20Plasma%20%2B%20Gamescope-ff2e97?style=for-the-badge" alt="KDE Plasma + Gamescope" />
+  <img src="https://img.shields.io/badge/Release-v1.0.0-brightgreen?style=for-the-badge" alt="Release v1.0.0" />
+</p>
 
 **Avinya OS** is a cross-platform, immutable (`bootc`) gaming Linux distribution built on Fedora & KDE Plasma, with first-class support for both **x86_64** (PCs, laptops, and handhelds) and **ARM64** (Apple Silicon Macs via UTM and generic ARM64 devices).
 
@@ -61,4 +65,54 @@ Already running Fedora Silverblue, Kinoite, or Bazzite? Switch directly without 
 ```bash
 sudo bootc switch ghcr.io/diaburosama6699/avinya-os:latest
 sudo systemctl reboot
+```
 
+**ARM64:**
+```bash
+sudo bootc switch ghcr.io/diaburosama6699/avinya-os:arm64
+sudo systemctl reboot
+```
+
+---
+
+## 🎮 Using the `avinya` CLI
+
+| Command | Edition | What It Does |
+| :--- | :--- | :--- |
+| `avinya update` | Both | Downloads and stages the latest Avinya OS image over the air |
+| `avinya rollback` | Both | Reverts to the previous working OS image on next reboot |
+| `avinya status` | Both | Shows current image version, boot status, and system info |
+| `avinya setup` | Both | Installs curated gaming Flatpaks (launchers, emulators, Flatseal) |
+| `avinya gaming` | Both | Launches SteamOS-style Gaming Mode |
+| `avinya theme` | Both | Re-applies the default Avinya Breeze Dark theme & wallpaper |
+| `avinya x86 [cmd]` | ARM64 | Runs an `x86_64` command or interactive shell via FEX-Emu |
+
+### ARM64 Bash & x86_64 Emulation (`FEXBash`)
+Avinya OS ARM64 ships with **FEX-Emu** and a pre-configured Fedora `x86_64` rootfs out of the box—no manual setup needed:
+
+```bash
+# Open an interactive x86_64 Bash shell on ARM64
+avinya x86
+
+# Run a single x86_64 command on ARM64
+avinya x86 "uname -m"
+
+# Or invoke FEXBash directly
+FEXBash -c "uname -m"
+```
+
+---
+
+## 🛠️ Repository Structure
+
+- `Containerfile` & `build.sh` — **x86_64** Gaming Edition image definition
+- `Containerfile.arm64` & `build-arm64.sh` — **ARM64** Gaming Edition image definition
+- `iso-config.toml` & `qcow2-config.toml` — `bootc-image-builder` ISO and VM disk configs
+- `assets/avinya_wallpaper.svg` — Custom Avinya OS vector wallpaper
+- `.github/workflows/` — Automated CI builds for x86_64 & ARM64 container images, VM disks, bootable ISOs, and GitHub Releases
+
+---
+
+## 📄 License
+
+Build scripts, configuration files, and custom Avinya OS assets in this repository are open source. Upstream Fedora, KDE, Universal Blue / Bazzite, and FEX-Emu components retain their respective open-source licenses.
