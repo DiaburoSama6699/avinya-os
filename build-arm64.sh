@@ -127,9 +127,9 @@ if [[ $- == *i* ]] && [ -z "${AVINYA_BANNER_SHOWN:-}" ]; then
     export AVINYA_BANNER_SHOWN=1
     echo ""
     echo "  Welcome to Avinya OS (ARM64 Gaming Edition)"
-    echo "  • Run 'avinya-gaming-setup' to install Flathub gaming apps"
-    echo "  • Run 'FEXBash' to enter an x86_64 shell via FEX-Emu"
-    echo "  • Run 'sudo bootc upgrade' to pull the latest OS update"
+    echo "  • Run 'avinya' to see built-in OS commands"
+    echo "  • Run 'avinya gaming' to enter Gaming Mode"
+    echo "  • Run 'avinya x86' to enter an x86_64 shell via FEX-Emu"
     echo ""
 fi
 EOF
@@ -163,6 +163,99 @@ echo "and run through FEX-Emu instead."
 EOF
 chmod +x /usr/bin/avinya-gaming-setup
 
-# 10. Clean up dnf5 caches so bootc container lint stays clean
+# 10. SteamOS-style Gaming Mode (Gamescope session + VM fallback + app launcher)
+cat <<'EOF' > /usr/bin/avinya-gaming-session
+#!/bin/bash
+set -u
+
+if flatpak info org.libretro.RetroArch >/dev/null 2>&1; then
+    LAUNCH_CMD=(flatpak run org.libretro.RetroArch --fullscreen)
+else
+    exec /usr/bin/konsole -e bash -c "echo 'RetroArch is not installed yet — running avinya setup...'; /usr/bin/avinya-gaming-setup; echo ''; read -p 'Press Enter to close...'"
+fi
+
+# Use Gamescope when hardware Vulkan/DRM is available; fall back cleanly in VMs
+if command -v gamescope >/dev/null 2>&1 && timeout 5 gamescope -W 1280 -H 720 -- true >/dev/null 2>&1; then
+    exec gamescope -W 1920 -H 1080 -f -- "${LAUNCH_CMD[@]}"
+else
+    exec "${LAUNCH_CMD[@]}"
+fi
+EOF
+chmod +x /usr/bin/avinya-gaming-session
+
+mkdir -p /usr/share/wayland-sessions /usr/share/applications
+cat <<'EOF' > /usr/share/wayland-sessions/avinya-gaming.desktop
+[Desktop Entry]
+Name=Avinya Gaming Mode (Gamescope)
+Comment=Launch Avinya OS fullscreen gaming session
+Exec=/usr/bin/avinya-gaming-session
+Type=Application
+DesktopNames=gamescope
+EOF
+
+cat <<'EOF' > /usr/share/applications/avinya-gaming-mode.desktop
+[Desktop Entry]
+Name=Avinya Gaming Mode
+Comment=Launch fullscreen Gaming Mode
+Exec=/usr/bin/avinya-gaming-session
+Icon=applications-games
+Terminal=false
+Type=Application
+Categories=Game;
+EOF
+
+# 11. Unified 'avinya' OS Control CLI
+cat <<'EOF' > /usr/bin/avinya
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-help}" in
+    update)
+        echo "==> Checking for Avinya OS updates..."
+        sudo bootc upgrade
+        echo "Done! Reboot to apply if a new image was downloaded."
+        ;;
+    rollback)
+        echo "==> Rolling back to previous Avinya OS version..."
+        sudo bootc rollback
+        echo "Done! Reboot to switch back."
+        ;;
+    status)
+        sudo bootc status
+        ;;
+    setup)
+        exec /usr/bin/avinya-gaming-setup
+        ;;
+    gaming)
+        exec /usr/bin/avinya-gaming-session
+        ;;
+    theme)
+        exec /usr/bin/avinya-apply-theme --force
+        ;;
+    x86)
+        shift || true
+        if [ $# -eq 0 ]; then
+            exec FEXBash
+        else
+            exec FEXBash -c "$*"
+        fi
+        ;;
+    *)
+        echo "Avinya OS Control Tool"
+        echo ""
+        echo "Usage: avinya <command>"
+        echo "  update     Pull the latest Avinya OS update over the air"
+        echo "  rollback   Roll back to the previous OS version"
+        echo "  status     Show booted and rollback OS images"
+        echo "  setup      Install Flathub gaming apps (RetroArch, PPSSPP, Prism, Flatseal)"
+        echo "  gaming     Launch Avinya Gaming Mode (Gamescope with VM fallback)"
+        echo "  theme      Re-apply Avinya OS Breeze Dark theme & wallpaper"
+        echo "  x86 [cmd]  Run an x86_64 shell or command via FEX-Emu"
+        ;;
+esac
+EOF
+chmod +x /usr/bin/avinya
+
+# 12. Clean up dnf5 caches so bootc container lint stays clean
 dnf5 clean all
 rm -rf /var/cache/libdnf5 /var/log/dnf5.log /run/dnf /var/lib/dnf/repos
